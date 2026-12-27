@@ -1,1 +1,601 @@
 
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LAST SHELTER: 2077</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+:root {
+  color-scheme: dark;
+  --accent: #c4a66a;
+  --green: #83b58a;
+  --border: #383d35;
+}
+
+body {
+  margin: 0;
+  background: #101310;
+  color: #e5e7df;
+  font-family: Arial, sans-serif;
+  padding-bottom: 90px;
+}
+
+main {
+  max-width: 650px;
+  margin: auto;
+  padding: 14px;
+}
+
+header {
+  padding: 22px 15px;
+  background: linear-gradient(135deg,#30382c,#111611);
+  border-bottom: 2px solid var(--accent);
+  text-align: center;
+}
+
+h1 {
+  font-size: 25px;
+  letter-spacing: 3px;
+  color: var(--accent);
+  margin: 0;
+}
+
+h2 { font-size: 19px; }
+
+small { color: #a0a69c; }
+
+.panel {
+  background: #1b201b;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+.hero {
+  background: linear-gradient(145deg,#394334,#171d17);
+  padding: 25px 15px;
+}
+
+.resources {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.resource {
+  background: #20261e;
+  border: 1px solid var(--border);
+  padding: 12px 5px;
+  border-radius: 8px;
+  text-align: center;
+}
+
+.resource strong {
+  display: block;
+  margin-top: 6px;
+  color: var(--accent);
+  font-size: 19px;
+}
+
+.building {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.symbol {
+  font-size: 32px;
+  background: #30382d;
+  border-radius: 10px;
+  padding: 12px;
+}
+
+.details { flex: 1; }
+
+button {
+  background: #b49b65;
+  color: #111;
+  border: none;
+  border-radius: 8px;
+  padding: 12px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.full { width: 100%; }
+
+nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  background: #171c17;
+  border-top: 1px solid #444;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+nav button {
+  flex: 1;
+  background: transparent;
+  color: #ddd;
+  font-size: 11px;
+  padding: 14px 2px;
+}
+
+nav button.active {
+  color: var(--accent);
+  background: #30362a;
+}
+
+nav span {
+  display: block;
+  font-size: 23px;
+  margin-bottom: 4px;
+}
+
+.online { color: #83b58a; }
+.offline { color: #e58b76; }
+
+.bar {
+  height: 8px;
+  background: #0c100c;
+  border-radius: 5px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+.fill {
+  height: 100%;
+  background: #83b58a;
+}
+
+#message {
+  white-space: pre-wrap;
+  color: var(--accent);
+  margin: 12px 0;
+}
+
+[hidden] { display: none !important; }
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>LAST SHELTER</h1>
+  <small>2077 • ПРОТОКОЛ ВЫЖИВАНИЯ</small>
+  <p id="status">Подключение...</p>
+</header>
+
+<main>
+
+<div class="panel hero">
+  <small>СЕКТОР 01 • УБЕЖИЩЕ</small>
+  <h2 id="player">Выживший</h2>
+  <div id="level">Уровень —</div>
+  <div class="bar">
+    <div class="fill" id="energyBar" style="width:0%"></div>
+  </div>
+  <small id="energyText">Энергия —</small>
+</div>
+
+<div id="resources" class="resources"></div>
+<div id="message" role="status"></div>
+
+<button class="full" id="retry" onclick="loadGame()" hidden>
+  Повторить подключение
+</button>
+
+<section id="base">
+  <h2>🏚 Убежище</h2>
+  <div id="construction"></div>
+  <div id="buildings"></div>
+</section>
+
+<section id="map" hidden>
+  <h2>🧭 Зона отчуждения</h2>
+  <div id="expeditionTimer"></div>
+  <div id="locations"></div>
+</section>
+
+<section id="camp" hidden>
+  <h2>⛺ Отдых</h2>
+  <div class="panel">
+    <h3>Восстановление энергии</h3>
+    <p>Стоимость: 20 еды и 20 воды.</p>
+    <p>Восстановление: до 40 энергии.</p>
+    <button class="full" data-action
+      onclick="perform('rest')">
+      Отдохнуть
+    </button>
+  </div>
+
+  <button class="full" data-action
+    onclick="perform('collect')">
+    Обновить ресурсы
+  </button>
+</section>
+
+<section id="journal" hidden>
+  <h2>📋 Журнал событий</h2>
+  <div id="events"></div>
+</section>
+
+</main>
+
+<nav>
+  <button class="active" onclick="tab('base',this)">
+    <span>🏚</span>База
+  </button>
+  <button onclick="tab('map',this)">
+    <span>🧭</span>Карта
+  </button>
+  <button onclick="tab('camp',this)">
+    <span>⛺</span>Отдых
+  </button>
+  <button onclick="tab('journal',this)">
+    <span>📋</span>Журнал
+  </button>
+</nav>
+
+<script>
+"use strict";
+
+const API =
+  "https://daoncupchdmjzkudkoum.supabase.co/functions/v1/game-api";
+
+const tg = window.Telegram?.WebApp;
+const initData = tg?.initData || "";
+
+let state = null;
+let busy = false;
+let online = false;
+let serverOffset = 0;
+let lastTimerRefresh = 0;
+
+const $ = id => document.getElementById(id);
+
+const buildingInfo = {
+  headquarters: ["🏛","Штаб"],
+  farm: ["🌾","Ферма"],
+  water_station: ["💧","Водостанция"],
+  workshop: ["⚙️","Мастерская"],
+  sawmill: ["🪵","Лесопилка"],
+  generator: ["⚡","Генератор"],
+  watchtower: ["🗼","Сторожевая башня"],
+  barracks: ["🛡","Казармы"]
+};
+
+const locations = [
+  ["store","🏪","Заброшенный магазин"],
+  ["factory","🏭","Старый завод"],
+  ["bunker","☢️","Подземный бункер"]
+];
+
+const errors = {
+  energy_full: "Энергия уже полностью восстановлена.",
+  not_enough_resources: "Недостаточно ресурсов.",
+  not_enough_energy: "Недостаточно энергии.",
+  Unauthorized: "Открой игру заново через Telegram.",
+  construction_active: "Строительство уже идёт.",
+  expedition_active: "Экспедиция уже идёт.",
+  level_required: "Необходим более высокий уровень.",
+  max_level: "Достигнут максимальный уровень."
+};
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(
+    /[&<>"']/g,
+    c => ({
+      "&":"&amp;",
+      "<":"&lt;",
+      ">":"&gt;",
+      '"':"&quot;",
+      "'":"&#39;"
+    })[c]
+  );
+}
+
+function notify(text) {
+  $("message").textContent = text;
+}
+
+function connection(ok) {
+  online = ok;
+  $("status").textContent = ok
+    ? "● Сервер подключён • v0.3"
+    : "● Нет подключения";
+  $("status").className = ok ? "online" : "offline";
+  $("retry").hidden = ok;
+}
+
+function syncButtons() {
+  document.querySelectorAll("[data-action]")
+    .forEach(button => {
+      button.disabled =
+        busy || !online || !state ||
+        button.dataset.locked === "1";
+    });
+}
+
+async function request(action, params = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(
+    () => controller.abort(), 15000
+  );
+
+  try {
+    const response = await fetch(API, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        ...params,
+        action,
+        initData
+      }),
+      signal: controller.signal,
+      cache: "no-store"
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Server error");
+    }
+
+    return data;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function perform(action, params = {}) {
+  if (busy || !initData) return;
+
+  busy = true;
+  syncButtons();
+
+  try {
+    const data = await request(action, params);
+
+    if (data.player && data.resources) {
+      state = data;
+
+      const serverTime = Date.parse(data.server_time);
+
+      if (Number.isFinite(serverTime)) {
+        serverOffset = serverTime - Date.now();
+      }
+
+      connection(true);
+      render();
+    } else {
+      throw new Error(data.error || "Нет данных игрока");
+    }
+
+    if (data.success === false) {
+      notify(errors[data.error] || data.error ||
+        "Действие отклонено сервером.");
+    } else if (action === "upgrade") {
+      notify("Строительство запущено.");
+    } else if (action === "expedition") {
+      notify("Экспедиция отправлена.");
+    } else if (action === "rest") {
+      notify("Отдых завершён.");
+    } else if (action === "collect") {
+      notify("Ресурсы обновлены.");
+    } else {
+      notify("");
+    }
+
+  } catch (error) {
+    connection(false);
+    notify(errors[error.message] ||
+      "Не удалось выполнить запрос. Обнови состояние.");
+  } finally {
+    busy = false;
+    syncButtons();
+  }
+}
+
+function render() {
+  const r = state.resources;
+  const p = state.player;
+
+  $("player").textContent =
+    p.username ? "@" + p.username : "Выживший";
+
+  $("level").textContent = "Уровень " + p.level;
+  $("energyText").textContent =
+    "Энергия: " + r.energy + "/100";
+
+  $("energyBar").style.width =
+    Math.max(0, Math.min(100, Number(r.energy))) + "%";
+
+  const items = [
+    ["🍖","Еда",r.food],
+    ["💧","Вода",r.water],
+    ["⚙️","Металл",r.metal],
+    ["🪵","Дерево",r.wood],
+    ["⚡","Энергия",r.energy],
+    ["⭐","Опыт",p.experience]
+  ];
+
+  $("resources").innerHTML = items.map(
+    ([icon,name,value]) => `
+      <div class="resource">
+        ${icon} ${name}
+        <strong>${escapeHTML(value)}</strong>
+      </div>
+    `
+  ).join("");
+
+  $("buildings").innerHTML = (state.buildings || [])
+    .filter(b => Object.hasOwn(
+      buildingInfo,b.building_type
+    ))
+    .map(b => {
+      const [icon,name] =
+        buildingInfo[b.building_type];
+
+      const locked =
+        state.construction || b.level >= 20;
+
+      return `
+        <div class="panel building">
+          <div class="symbol">${icon}</div>
+          <div class="details">
+            <strong>${name}</strong>
+            <p><small>Уровень ${escapeHTML(b.level)}</small></p>
+          </div>
+          <button data-action
+            data-locked="${locked ? 1 : 0}"
+            onclick="perform('upgrade',{
+              building_type:'${b.building_type}'
+            })">
+            Улучшить
+          </button>
+        </div>
+      `;
+    }).join("");
+
+  $("locations").innerHTML = locations.map(
+    ([id,icon,name]) => `
+      <div class="panel">
+        <h3>${icon} ${name}</h3>
+        <p><small>Исследование территории</small></p>
+        <button class="full" data-action
+          data-locked="${state.expedition ? 1 : 0}"
+          onclick="perform('expedition',{
+            location:'${id}'
+          })">
+          Отправиться
+        </button>
+      </div>
+    `
+  ).join("");
+
+  $("events").innerHTML = (state.events || [])
+    .map(e => `
+      <div class="panel">
+        <strong>${escapeHTML(e.event_type)}</strong>
+        <p>${escapeHTML(e.description)}</p>
+        <small>${escapeHTML(
+          new Date(e.created_at).toLocaleString("ru-RU")
+        )}</small>
+      </div>
+    `).join("") || "<p>Событий пока нет.</p>";
+
+  updateTimers();
+  syncButtons();
+}
+
+function timerText(finish) {
+  const seconds = Math.max(0, Math.ceil(
+    (Date.parse(finish) - Date.now() - serverOffset)
+    / 1000
+  ));
+
+  if (!Number.isFinite(seconds)) return "—";
+
+  return [
+    Math.floor(seconds / 3600),
+    Math.floor(seconds / 60) % 60,
+    seconds % 60
+  ].map(v => String(v).padStart(2,"0")).join(":");
+}
+
+function updateTimers() {
+  if (!state) return;
+
+  const construction = state.construction;
+  const expedition = state.expedition;
+
+  $("construction").innerHTML = construction
+    ? `<div class="panel">
+        🔨 Строительство:
+        ${escapeHTML(
+          buildingInfo[construction.building_type]?.[1]
+          || construction.building_type
+        )}
+        <h2>${timerText(construction.finish_at)}</h2>
+       </div>`
+    : "";
+
+  $("expeditionTimer").innerHTML = expedition
+    ? `<div class="panel">
+        🧭 Экспедиция выполняется
+        <h2>${timerText(expedition.finish_at)}</h2>
+       </div>`
+    : "";
+
+  const finished = [construction, expedition]
+    .some(item => item &&
+      Date.parse(item.finish_at) <=
+      Date.now() + serverOffset
+    );
+
+  if (finished && online && !busy &&
+      Date.now() - lastTimerRefresh > 10000) {
+    lastTimerRefresh = Date.now();
+    perform("state");
+  }
+}
+
+function tab(id, button) {
+  ["base","map","camp","journal"].forEach(name => {
+    $(name).hidden = name !== id;
+  });
+
+  document.querySelectorAll("nav button")
+    .forEach(b => b.classList.remove("active"));
+
+  button.classList.add("active");
+}
+
+function loadGame() {
+  if (!initData) {
+    connection(false);
+    notify("Для входа запусти игру через меню бота Telegram.");
+    syncButtons();
+    return;
+  }
+
+  perform("login");
+}
+
+if (tg) {
+  tg.ready();
+  tg.expand();
+}
+
+syncButtons();
+loadGame();
+
+setInterval(updateTimers,1000);
+
+setInterval(() => {
+  if (online && !busy && !document.hidden) {
+    perform("state");
+  }
+},60000);
+</script>
+
+</body>
+</html>
+
